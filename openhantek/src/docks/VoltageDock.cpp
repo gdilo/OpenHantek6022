@@ -9,6 +9,7 @@
 
 #include "VoltageDock.h"
 #include "dockwindows.h"
+#include "ui/designtokens.h"
 #include "utils/printutils.h"
 
 
@@ -17,6 +18,34 @@ template < typename... Args > struct SELECT {
         return pmf;
     }
 };
+
+namespace {
+
+QColor colorForChannel( ChannelID channel ) {
+    const auto &tokens = OpenHantek::UiStyle::darkPalette();
+    switch ( channel ) {
+    case 0:
+        return tokens.ch1;
+    case 1:
+        return tokens.ch2;
+    default:
+        return tokens.math;
+    }
+}
+
+QString titleForChannel( ChannelID channel, unsigned hardwareChannels ) {
+    if ( channel < hardwareChannels )
+        return QObject::tr( "Channel %1" ).arg( channel + 1 );
+    return QObject::tr( "Math" );
+}
+
+QString badgeForChannel( ChannelID channel, unsigned hardwareChannels ) {
+    if ( channel < hardwareChannels )
+        return QStringLiteral( "CH%1" ).arg( channel + 1 );
+    return QStringLiteral( "MATH" );
+}
+
+} // namespace
 
 
 VoltageDock::VoltageDock( DsoSettingsScope *scope, const Dso::ControlSpecification *spec, QWidget *parent )
@@ -40,14 +69,13 @@ VoltageDock::VoltageDock( DsoSettingsScope *scope, const Dso::ControlSpecificati
     }
 
     dockLayout = new QGridLayout();
-    dockLayout->setColumnMinimumWidth( 0, 50 );
-    dockLayout->setColumnStretch( 1, 1 ); // stretch ComboBox in 2nd (middle) column
-    dockLayout->setColumnStretch( 2, 1 ); // stretch ComboBox in 3rd (last) column
-    dockLayout->setSpacing( DOCK_LAYOUT_SPACING );
+    dockLayout->setColumnStretch( 0, 1 );
     // Initialize elements
     int row = 0;
     for ( ChannelID channel = 0; channel < scope->voltage.size(); ++channel ) {
         ChannelBlock b;
+        DockSection section = CreateDockSection( titleForChannel( channel, spec->channels ), 3,
+                                                 badgeForChannel( channel, spec->channels ), colorForChannel( channel ) );
 
         if ( channel < spec->channels )
             b.usedCheckBox = new QCheckBox( tr( "CH&%1" ).arg( channel + 1 ) ); // define shortcut <ALT>1 / <ALT>2
@@ -81,26 +109,24 @@ VoltageDock::VoltageDock( DsoSettingsScope *scope, const Dso::ControlSpecificati
         }
 
         if ( channel < spec->channels ) {
-            dockLayout->setColumnStretch( 1, 1 ); // stretch ComboBox in 2nd (middle) column 1x
-            dockLayout->setColumnStretch( 2, 2 ); // stretch ComboBox in 3rd (last) column 2x
-            dockLayout->addWidget( b.usedCheckBox, row, 0 );
-            dockLayout->addWidget( b.gainComboBox, row++, 1, 1, 2 ); // fill 1 row, 2 col
-            dockLayout->addWidget( b.invertCheckBox, row, 0 );
-            dockLayout->addWidget( b.attnSpinBox, row, 1, 1, 1 );    // fill 1 row, 2 col
-            dockLayout->addWidget( b.miscComboBox, row++, 2, 1, 1 ); // fill 1 row, 2 col
-            // draw divider line
-            QFrame *divider = new QFrame();
-            divider->setLineWidth( 1 );
-            divider->setFrameShape( QFrame::HLine );
-            QPalette palette = QPalette();
-            palette.setColor( QPalette::WindowText, QColor( 128, 128, 128 ) );
-            divider->setPalette( palette ); // reduce the contrast of the divider
-            dockLayout->addWidget( divider, row++, 0, 1, 3 );
+            section.contentLayout->setColumnStretch( 0, 0 );
+            section.contentLayout->setColumnStretch( 1, 1 );
+            section.contentLayout->setColumnStretch( 2, 1 );
+            section.contentLayout->addWidget( b.usedCheckBox, 0, 0 );
+            section.contentLayout->addWidget( b.gainComboBox, 0, 1, 1, 2 );
+            section.contentLayout->addWidget( b.invertCheckBox, 1, 0 );
+            section.contentLayout->addWidget( b.attnSpinBox, 1, 1 );
+            section.contentLayout->addWidget( b.miscComboBox, 1, 2 );
         } else { // MATH function, all in one row
-            dockLayout->addWidget( b.usedCheckBox, row, 0 );
-            dockLayout->addWidget( b.gainComboBox, row, 1 );
-            dockLayout->addWidget( b.miscComboBox, row, 2 );
+            section.contentLayout->setColumnStretch( 0, 0 );
+            section.contentLayout->setColumnStretch( 1, 1 );
+            section.contentLayout->setColumnStretch( 2, 1 );
+            section.contentLayout->addWidget( b.usedCheckBox, 0, 0 );
+            section.contentLayout->addWidget( b.gainComboBox, 0, 1 );
+            section.contentLayout->addWidget( b.miscComboBox, 0, 2 );
         }
+
+        dockLayout->addWidget( section.card, row++, 0 );
 
         connect( b.gainComboBox, SELECT< int >::OVERLOAD_OF( &QComboBox::currentIndexChanged ), this,
                  [ this, channel ]( unsigned index ) {

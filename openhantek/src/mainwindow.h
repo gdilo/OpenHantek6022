@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 #pragma once
+#include <QAction>
 #include "post/ppresult.h"
 #include <QElapsedTimer>
 #include <QLineEdit>
@@ -52,6 +53,10 @@ class MainWindow : public QMainWindow {
 
     // Central widgets
     DsoWidget *dsoWidget;
+    VoltageDock *voltageDock;
+    HorizontalDock *horizontalDock;
+    TriggerDock *triggerDock;
+    SpectrumDock *spectrumDock;
 
     // Settings used for the whole program
     DsoSettings *dsoSettings;
@@ -61,6 +66,7 @@ class MainWindow : public QMainWindow {
     enum screenshotType_t { SCREENSHOT, HARDCOPY, PRINTER };
     screenshotType_t screenshotType;
     void screenShot( screenshotType_t screenshotType = SCREENSHOT, bool autoSave = false );
+    bool restoreWindowLayout();
 
     bool openDocument( QString docName );
 

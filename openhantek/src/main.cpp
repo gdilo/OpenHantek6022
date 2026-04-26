@@ -50,6 +50,7 @@
 // GUI
 #include "mainwindow.h"
 #include "selectdevice/selectsupporteddevice.h"
+#include "ui/modernstyle.h"
 
 // OpenGL setup
 #include "glscope.h"
@@ -95,7 +96,7 @@ int main( int argc, char *argv[] ) {
     QString font = defaultFont;       // defined in viewsettings.h
     int fontSize = defaultFontSize;   // defined in viewsettings.h
     int condensed = defaultCondensed; // defined in viewsettings.h
-    int theme = 0;                    // set to "auto"
+    int theme = defaultTheme;
     int toolTipVisible = 1;           // start with tooltips
     bool styleFusion = false;         // use system style
     QString configFileName = QString();
@@ -111,7 +112,7 @@ int main( int argc, char *argv[] ) {
         storeSettings.beginGroup( "view" );
         fontSize = storeSettings.value( "fontSize", defaultFontSize ).toInt();
         styleFusion = storeSettings.value( "styleFusion", false ).toBool();
-        theme = storeSettings.value( "theme", 0 ).toInt();
+        theme = storeSettings.value( "theme", defaultTheme ).toInt();
         toolTipVisible = storeSettings.value( "toolTipVisible", 1 ).toInt();
         doNotTranslate = storeSettings.value( "doNotTranslate", false ).toBool();
         storeSettings.endGroup();
@@ -211,74 +212,7 @@ int main( int argc, char *argv[] ) {
     }
     QApplication openHantekApplication( argc, argv );
 
-    // Qt5 linux styles ("Breeze", "Windows" or "Fusion")
-    // Linux default:   "Breeze" (screen is taller compared to the other two styles)
-    // Windows default: "Windows"
-    // kvantum style disturbs UI, fall back to Fusion style with dark default theme
-    bool isKvantum = openHantekApplication.style()->objectName().toLower().startsWith( "kvantum" );
-    if ( styleFusion || isKvantum ) {
-        // smaller "Fusion" widgets allow stacking of all four docks even on 1280x720 screen
-        if ( verboseLevel ) {
-            qDebug() << startupTime.elapsed() << "ms:"
-                     << "set \"Fusion\" style, system style is" << openHantekApplication.style()->objectName();
-        }
-        openHantekApplication.setStyle( QStyleFactory::create( "Fusion" ) );
-    }
-
-    // adapt the palette according to the user selected theme (Auto, Light, Dark)
-    QPalette palette = QPalette();
-    palette.setColor( QPalette::LinkVisited, QPalette().color( QPalette::Link ) ); // do not change the link color
-
-    if ( Dso::Themes::THEME_LIGHT == Dso::Themes( theme ) ) { // Colors from "Breeze" theme
-        palette.setColor( QPalette::WindowText, QColor( 35, 38, 39 ) );
-        palette.setColor( QPalette::Button, QColor( 239, 240, 241 ) );
-        palette.setColor( QPalette::Light, QColor( 255, 255, 255 ) );
-        palette.setColor( QPalette::Midlight, QColor( 246, 247, 247 ) );
-        palette.setColor( QPalette::Dark, QColor( 136, 142, 147 ) );
-        palette.setColor( QPalette::Mid, QColor( 196, 200, 204 ) );
-        palette.setColor( QPalette::Text, QColor( 35, 38, 39 ) );
-        palette.setColor( QPalette::BrightText, QColor( 255, 255, 255 ) );
-        palette.setColor( QPalette::ButtonText, QColor( 35, 38, 39 ) );
-        palette.setColor( QPalette::Base, QColor( 252, 252, 252 ) );
-        palette.setColor( QPalette::Window, QColor( 239, 240, 241 ) );
-        palette.setColor( QPalette::Shadow, QColor( 71, 74, 76 ) );
-        palette.setColor( QPalette::Highlight, QColor( 61, 174, 233 ) );
-        palette.setColor( QPalette::HighlightedText, QColor( 252, 252, 252 ) );
-        palette.setColor( QPalette::Link, QColor( 41, 128, 185 ) );
-        palette.setColor( QPalette::LinkVisited, QColor( 41, 128, 185 ) ); // was 127, 140, 141;
-        palette.setColor( QPalette::AlternateBase, QColor( 239, 240, 241 ) );
-        palette.setColor( QPalette::NoRole, QColor( 0, 0, 0 ) ); // #17
-        palette.setColor( QPalette::ToolTipBase, QColor( 35, 38, 39 ) );
-        palette.setColor( QPalette::ToolTipText, QColor( 252, 252, 252 ) );
-#if ( QT_VERSION >= QT_VERSION_CHECK( 5, 12, 0 ) )
-        palette.setColor( QPalette::PlaceholderText, QColor( 35, 38, 39 ) ); // #20, introduced in Qt 5.12
-#endif
-    } else if ( Dso::Themes::THEME_DARK == Dso::Themes( theme ) || isKvantum ) { // Colors from "Breeze Dark" theme
-        palette.setColor( QPalette::WindowText, QColor( 239, 240, 241 ) );       // #0
-        palette.setColor( QPalette::Button, QColor( 49, 54, 59 ) );
-        palette.setColor( QPalette::Light, QColor( 70, 77, 84 ) );
-        palette.setColor( QPalette::Midlight, QColor( 60, 66, 72 ) );
-        palette.setColor( QPalette::Dark, QColor( 29, 32, 35 ) );
-        palette.setColor( QPalette::Mid, QColor( 43, 48, 52 ) );
-        palette.setColor( QPalette::Text, QColor( 239, 240, 241 ) );
-        palette.setColor( QPalette::BrightText, QColor( 255, 255, 255 ) );
-        palette.setColor( QPalette::ButtonText, QColor( 239, 240, 241 ) );
-        palette.setColor( QPalette::Base, QColor( 35, 38, 41 ) );
-        palette.setColor( QPalette::Window, QColor( 49, 54, 59 ) );
-        palette.setColor( QPalette::Shadow, QColor( 21, 23, 25 ) );
-        palette.setColor( QPalette::Highlight, QColor( 61, 174, 233 ) );
-        palette.setColor( QPalette::HighlightedText, QColor( 239, 240, 241 ) );
-        palette.setColor( QPalette::Link, QColor( 41, 128, 185 ) );
-        palette.setColor( QPalette::LinkVisited, QColor( 41, 128, 185 ) ); // was 127, 140, 141;
-        palette.setColor( QPalette::AlternateBase, QColor( 49, 54, 59 ) );
-        palette.setColor( QPalette::NoRole, QColor( 0, 0, 0 ) ); // #17
-        palette.setColor( QPalette::ToolTipBase, QColor( 49, 54, 59 ) );
-        palette.setColor( QPalette::ToolTipText, QColor( 239, 240, 241 ) );
-#if ( QT_VERSION >= QT_VERSION_CHECK( 5, 12, 0 ) )
-        palette.setColor( QPalette::PlaceholderText, QColor( 239, 240, 241 ) ); // #20, introduced in Qt 5.12
-#endif
-    }
-    openHantekApplication.setPalette( palette );
+    OpenHantek::UiStyle::applyApplicationStyle( openHantekApplication, theme, styleFusion );
 
 #if 0
     openHantekApplication.setStyleSheet( "QToolTip { border: 2px solid white; padding: 2px; border-radius: 5px; font-weight: bold; "
@@ -394,8 +328,11 @@ int main( int argc, char *argv[] ) {
                  << "create settings object";
     DsoSettings settings( scopeDevice.get(), verboseLevel, resetSettings );
 
-    if ( !configFileName.isEmpty() )
+    if ( !configFileName.isEmpty() ) {
         settings.loadFromFile( configFileName );
+        theme = settings.view.theme;
+        styleFusion = settings.view.styleFusion;
+    }
 
     //////// Create exporters ////////
     if ( verboseLevel )

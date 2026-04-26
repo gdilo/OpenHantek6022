@@ -19,10 +19,47 @@
 
 #include "glscope.h"
 #include "scopesettings.h"
+#include "ui/designtokens.h"
 #include "utils/printutils.h"
 #include "viewconstants.h"
 #include "widgets/datagrid.h"
 #include "widgets/levelslider.h"
+
+
+namespace {
+
+void setChipLabel( QLabel *label, const char *propertyName ) {
+    if ( !label )
+        return;
+    label->setProperty( propertyName, true );
+    label->setMargin( OpenHantek::UiStyle::metrics().spacingXs );
+}
+
+QWidget *wrapReadoutLayout( QLayout *layout, const char *panelProperty ) {
+    QWidget *panel = new QWidget();
+    panel->setProperty( panelProperty, true );
+    panel->setLayout( layout );
+    return panel;
+}
+
+QLabel *createMeasurementHeader( const QString &text, const QPalette &palette ) {
+    QLabel *label = new QLabel( text );
+    label->setPalette( palette );
+    label->setProperty( "measurementHeader", true );
+    label->setAlignment( Qt::AlignRight | Qt::AlignVCenter );
+    return label;
+}
+
+void styleMeasurementValue( QLabel *label, const QPalette &palette, Qt::Alignment alignment = Qt::AlignRight | Qt::AlignVCenter ) {
+    if ( !label )
+        return;
+    label->setPalette( palette );
+    label->setAlignment( alignment );
+    label->setProperty( "measurementValue", true );
+    label->setMargin( OpenHantek::UiStyle::metrics().spacingXs / 2 );
+}
+
+} // namespace
 
 
 DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso::ControlSpecification *spec, QWidget *parent )
@@ -77,6 +114,7 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
     settingsTriggerLabel = new QLabel();
     settingsTriggerLabel->setMinimumWidth( 320 );
     settingsTriggerLabel->setIndent( 5 );
+    settingsTriggerLabel->setProperty( "statusSummary", true );
     settingsSamplesOnScreen = new QLabel();
     settingsSamplesOnScreen->setPalette( palette );
     settingsSamplerateLabel = new QLabel();
@@ -91,7 +129,17 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
     swTriggerStatus->setMinimumWidth( 20 );
     swTriggerStatus->setAutoFillBackground( true );
     swTriggerStatus->setVisible( false );
+    setChipLabel( swTriggerStatus, "statusChip" );
+    styleMeasurementValue( settingsTriggerLabel, palette, Qt::AlignLeft | Qt::AlignVCenter );
+    styleMeasurementValue( settingsSamplesOnScreen, palette );
+    styleMeasurementValue( settingsSamplerateLabel, palette );
+    styleMeasurementValue( settingsOversampleLabel, palette, Qt::AlignLeft | Qt::AlignVCenter );
+    styleMeasurementValue( settingsTimebaseLabel, palette );
+    styleMeasurementValue( settingsFrequencybaseLabel, palette );
     settingsLayout = new QHBoxLayout();
+    settingsLayout->setContentsMargins( OpenHantek::UiStyle::metrics().spacingSm, OpenHantek::UiStyle::metrics().spacingSm,
+                                        OpenHantek::UiStyle::metrics().spacingSm, OpenHantek::UiStyle::metrics().spacingXs );
+    settingsLayout->setSpacing( OpenHantek::UiStyle::metrics().spacingSm );
     settingsLayout->addWidget( swTriggerStatus, 0, Qt::AlignCenter );
     settingsLayout->addWidget( settingsTriggerLabel, 0, Qt::AlignLeft );
     settingsLayout->addWidget( settingsSamplesOnScreen, 1, Qt::AlignRight );
@@ -111,7 +159,15 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
     markerTimebaseLabel->setPalette( palette );
     markerFrequencybaseLabel = new QLabel();
     markerFrequencybaseLabel->setPalette( palette );
+    styleMeasurementValue( markerInfoLabel, palette, Qt::AlignLeft | Qt::AlignVCenter );
+    styleMeasurementValue( markerTimeLabel, palette, Qt::AlignLeft | Qt::AlignVCenter );
+    styleMeasurementValue( markerFrequencyLabel, palette, Qt::AlignLeft | Qt::AlignVCenter );
+    styleMeasurementValue( markerTimebaseLabel, palette );
+    styleMeasurementValue( markerFrequencybaseLabel, palette );
     markerLayout = new QHBoxLayout();
+    markerLayout->setContentsMargins( OpenHantek::UiStyle::metrics().spacingSm, OpenHantek::UiStyle::metrics().spacingXs,
+                                      OpenHantek::UiStyle::metrics().spacingSm, OpenHantek::UiStyle::metrics().spacingSm );
+    markerLayout->setSpacing( OpenHantek::UiStyle::metrics().spacingSm );
     markerLayout->addWidget( markerInfoLabel, 0, Qt::AlignLeft );
     markerLayout->addWidget( markerTimeLabel, 1, Qt::AlignLeft );
     markerLayout->addWidget( markerFrequencyLabel, 1, Qt::AlignLeft );
@@ -120,6 +176,10 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
 
     // The table for the measurements at screen bottom
     measurementLayout = new QGridLayout();
+    measurementLayout->setContentsMargins( OpenHantek::UiStyle::metrics().spacingSm, OpenHantek::UiStyle::metrics().spacingSm,
+                                           OpenHantek::UiStyle::metrics().spacingSm, OpenHantek::UiStyle::metrics().spacingSm );
+    measurementLayout->setHorizontalSpacing( OpenHantek::UiStyle::metrics().spacingMd );
+    measurementLayout->setVerticalSpacing( OpenHantek::UiStyle::metrics().spacingXs );
     measurementLayout->setColumnMinimumWidth( 0, 50 ); // Channel
     measurementLayout->setColumnMinimumWidth( 1, 30 ); // Coupling or Mode
     measurementLayout->setColumnStretch( 2, 3 );       // Voltage amplitude
@@ -133,6 +193,22 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
     measurementLayout->setColumnStretch( 10, 2 );      // THD
     measurementLayout->setColumnStretch( 11, 3 );      // f
     measurementLayout->setColumnStretch( 12, 3 );      // note, cent
+    QPalette headerPalette = palette;
+    headerPalette.setColor( QPalette::WindowText, OpenHantek::UiStyle::darkPalette().textMuted );
+    int headerCol = 0;
+    measurementLayout->addWidget( new QLabel(), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "Mode" ), headerPalette ), 0, headerCol++, Qt::AlignCenter );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "V/div" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "dB/div" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "Vpp" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "DC" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "AC" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "RMS" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "dB" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "Power" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "THD" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "Freq" ), headerPalette ), 0, headerCol++ );
+    measurementLayout->addWidget( createMeasurementHeader( tr( "Note" ), headerPalette ), 0, headerCol++, Qt::AlignLeft );
     for ( ChannelID channel = 0; channel < scope->voltage.size(); ++channel ) {
         QPalette voltagePalette = palette;
         QPalette spectrumPalette = palette;
@@ -141,46 +217,50 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
         measurementNameLabel.push_back( new QLabel( scope->voltage[ channel ].name ) );
         measurementNameLabel[ channel ]->setPalette( voltagePalette );
         measurementNameLabel[ channel ]->setAutoFillBackground( true );
+        setChipLabel( measurementNameLabel[ channel ], "measurementChip" );
+        measurementNameLabel[ channel ]->setProperty( "measurementTitle", true );
         measurementMiscLabel.push_back( new QLabel() );
         measurementMiscLabel[ channel ]->setPalette( voltagePalette );
+        setChipLabel( measurementMiscLabel[ channel ], "measurementChip" );
         measurementGainLabel.push_back( new QLabel() );
-        measurementGainLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementGainLabel[ channel ], voltagePalette );
         measurementMagnitudeLabel.push_back( new QLabel() );
-        measurementMagnitudeLabel[ channel ]->setPalette( spectrumPalette );
+        styleMeasurementValue( measurementMagnitudeLabel[ channel ], spectrumPalette );
         measurementVppLabel.push_back( new QLabel() );
-        measurementVppLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementVppLabel[ channel ], voltagePalette );
         measurementDCLabel.push_back( new QLabel() );
-        measurementDCLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementDCLabel[ channel ], voltagePalette );
         measurementACLabel.push_back( new QLabel() );
-        measurementACLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementACLabel[ channel ], voltagePalette );
         measurementRMSLabel.push_back( new QLabel() );
-        measurementRMSLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementRMSLabel[ channel ], voltagePalette );
         measurementdBLabel.push_back( new QLabel() );
-        measurementdBLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementdBLabel[ channel ], voltagePalette );
         measurementRMSPowerLabel.push_back( new QLabel() );
-        measurementRMSPowerLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementRMSPowerLabel[ channel ], voltagePalette );
         measurementTHDLabel.push_back( new QLabel() );
-        measurementTHDLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementTHDLabel[ channel ], voltagePalette );
         measurementFrequencyLabel.push_back( new QLabel() );
-        measurementFrequencyLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementFrequencyLabel[ channel ], voltagePalette );
         measurementNoteLabel.push_back( new QLabel() );
         measurementNoteLabel[ channel ]->setIndent( view->fontSize ); // provide about 1 char margin
-        measurementNoteLabel[ channel ]->setPalette( voltagePalette );
+        styleMeasurementValue( measurementNoteLabel[ channel ], voltagePalette, Qt::AlignLeft | Qt::AlignVCenter );
         setMeasurementVisible( channel );
         int col = 0;
-        measurementLayout->addWidget( measurementNameLabel[ channel ], int( channel ), col++, Qt::AlignLeft );
-        measurementLayout->addWidget( measurementMiscLabel[ channel ], int( channel ), col++, Qt::AlignCenter );
-        measurementLayout->addWidget( measurementGainLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementMagnitudeLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementVppLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementDCLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementACLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementRMSLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementdBLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementRMSPowerLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementTHDLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementFrequencyLabel[ channel ], int( channel ), col++, Qt::AlignRight );
-        measurementLayout->addWidget( measurementNoteLabel[ channel ], int( channel ), col++, Qt::AlignLeft );
+        const int measurementRow = int( channel ) + 1;
+        measurementLayout->addWidget( measurementNameLabel[ channel ], measurementRow, col++, Qt::AlignLeft );
+        measurementLayout->addWidget( measurementMiscLabel[ channel ], measurementRow, col++, Qt::AlignCenter );
+        measurementLayout->addWidget( measurementGainLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementMagnitudeLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementVppLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementDCLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementACLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementRMSLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementdBLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementRMSPowerLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementTHDLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementFrequencyLabel[ channel ], measurementRow, col++, Qt::AlignRight );
+        measurementLayout->addWidget( measurementNoteLabel[ channel ], measurementRow, col++, Qt::AlignLeft );
         if ( channel < spec->channels )
             updateVoltageCoupling( channel );
         else
@@ -215,6 +295,8 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
 
     // The layout for the widgets
     mainLayout = new QGridLayout();
+    mainLayout->setContentsMargins( OpenHantek::UiStyle::metrics().spacingSm, OpenHantek::UiStyle::metrics().spacingSm,
+                                    OpenHantek::UiStyle::metrics().spacingSm, OpenHantek::UiStyle::metrics().spacingSm );
     // Bars around the scope, needed because the slider-drawing-area is outside
     // the scope at min/max
     mainLayout->setColumnMinimumWidth( 2, mainSliders.triggerPositionSlider->preMargin() );
@@ -222,7 +304,7 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
     mainLayout->setSpacing( 0 );
     int row = 0;
     // display settings on top of scope, full width also with cursor grid (7 columns)
-    mainLayout->addLayout( settingsLayout, row, 0, 1, 7 );
+    mainLayout->addWidget( wrapReadoutLayout( settingsLayout, "scopeStatusPanel" ), row, 0, 1, 7 );
     ++row; // = 1
     // 5x5 box for mainScope & mainSliders & markerSlider
     mainLayout->addWidget( mainSliders.triggerPositionSlider, row, 2, 2, 3, Qt::AlignBottom );
@@ -240,7 +322,7 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
     mainLayout->addWidget( mainSliders.markerSlider, row, 2, 2, 3, Qt::AlignTop );
     row += 2; // = 6, end 5x5 box
     // markerLayout
-    mainLayout->addLayout( markerLayout, row, scopeCol, 1, 3 );
+    mainLayout->addWidget( wrapReadoutLayout( markerLayout, "scopeReadoutPanel" ), row, scopeCol, 1, 3 );
     ++row; // = 7
     // 5x4 box for zoomScope & zoomSliders
     mainLayout->addWidget( zoomSliders.triggerPositionSlider, row, 2, 2, 3, Qt::AlignBottom );
@@ -258,7 +340,7 @@ DsoWidget::DsoWidget( DsoSettingsScope *scope, DsoSettingsView *view, const Dso:
     // embedded measurementLayout
     const int measurementRow = ++row; // = 11
     // display channel measurements on bottom of scope, full width also with cursor grid (7 columns)
-    mainLayout->addLayout( measurementLayout, measurementRow, 0, 1, -1 );
+    mainLayout->addWidget( wrapReadoutLayout( measurementLayout, "scopeMeasurementsPanel" ), measurementRow, 0, 1, -1 );
     updateCursorGrid( view->cursorsVisible );
 
     // The widget itself
@@ -338,6 +420,7 @@ void DsoWidget::setColors() {
     paletteNow.setColor( QPalette::WindowText, view->colors->text );
     settingsSamplesOnScreen->setPalette( paletteNow );
     settingsSamplerateLabel->setPalette( paletteNow );
+    settingsOversampleLabel->setPalette( paletteNow );
     settingsTimebaseLabel->setPalette( paletteNow );
     settingsFrequencybaseLabel->setPalette( paletteNow );
     markerInfoLabel->setPalette( paletteNow );

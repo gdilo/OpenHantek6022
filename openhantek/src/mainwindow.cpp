@@ -22,6 +22,7 @@
 
 #include "dsosettings.h"
 
+#include <QApplication>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
@@ -31,10 +32,13 @@
 #include <QPalette>
 #include <QPrintDialog>
 #include <QPrinter>
+#include <QSignalBlocker>
+#include <QStyle>
 #include <QTimer>
 #include <QValidator>
 
 #include "OH_VERSION.h"
+#include "ui/modernstyle.h"
 
 MainWindow::MainWindow( HantekDsoControl *dsoControl, DsoSettings *settings, ExporterRegistry *exporterRegistry, QWidget *parent )
     : QMainWindow( parent ), ui( new Ui::MainWindow ), dsoSettings( settings ), exporterRegistry( exporterRegistry ) {
@@ -56,6 +60,7 @@ MainWindow::MainWindow( HantekDsoControl *dsoControl, DsoSettings *settings, Exp
     elapsedTime.start();
 
     ui->setupUi( this );
+    OpenHantek::UiStyle::polishMainWindow( this, ui->toolBar, ui->actionSampling, ui->actionSaveCapture );
     iconPause = QIcon( iconPath + "pause.svg" );
     iconPlay = QIcon( iconPath + "play.svg" );
     ui->actionSampling->setIcon( iconPause );
@@ -110,6 +115,12 @@ MainWindow::MainWindow( HantekDsoControl *dsoControl, DsoSettings *settings, Exp
     ui->actionSave->setToolTip( tr( "Save the scope settings to the default location" ) );
     ui->actionSave_as->setIcon( QIcon( iconPath + "save_as.svg" ) );
     ui->actionSave_as->setToolTip( tr( "Save the scope settings to a user defined file" ) );
+    ui->actionAutoSet->setIcon( QIcon( iconPath + "refresh.svg" ) );
+    ui->actionAutoSet->setToolTip( tr( "Automatically optimize timebase, trigger and vertical scale when hardware support becomes available" ) );
+    ui->actionAutoSet->setEnabled( false );
+    ui->actionSaveCapture->setIcon( QIcon( iconPath + "camera.svg" ) );
+    ui->actionSaveCapture->setShortcut( QKeySequence( Qt::CTRL | Qt::SHIFT | Qt::Key_S ) );
+    ui->actionSaveCapture->setToolTip( tr( "Save the current capture using the screenshot export workflow" ) );
     ui->actionExit->setIcon( QIcon( iconPath + "exit.svg" ) );
     ui->actionExit->setToolTip( tr( "Exit the application" ) );
     ui->actionSettings->setIcon( QIcon( iconPath + "settings.svg" ) );
@@ -207,18 +218,19 @@ MainWindow::MainWindow( HantekDsoControl *dsoControl, DsoSettings *settings, Exp
     // Docking windows
     // Create dock windows before the dso widget, they fix messed up settings
 
-    VoltageDock *voltageDock = new VoltageDock( scope, spec, this );
-    HorizontalDock *horizontalDock = new HorizontalDock( scope, spec, this );
-    TriggerDock *triggerDock = new TriggerDock( scope, spec, this );
-    SpectrumDock *spectrumDock = new SpectrumDock( scope, this );
+    voltageDock = new VoltageDock( scope, spec, this );
+    horizontalDock = new HorizontalDock( scope, spec, this );
+    triggerDock = new TriggerDock( scope, spec, this );
+    spectrumDock = new SpectrumDock( scope, this );
 
     addDockWidget( Qt::RightDockWidgetArea, voltageDock );
     addDockWidget( Qt::RightDockWidgetArea, horizontalDock );
     addDockWidget( Qt::RightDockWidgetArea, triggerDock );
     addDockWidget( Qt::RightDockWidgetArea, spectrumDock );
 
-    restoreGeometry( dsoSettings->mainWindowGeometry );
-    restoreState( dsoSettings->mainWindowState );
+    if ( !dsoSettings->mainWindowGeometry.isEmpty() )
+        restoreGeometry( dsoSettings->mainWindowGeometry );
+    restoreWindowLayout();
 
     // Central oszilloscope widget
     dsoWidget = new DsoWidget( &dsoSettings->scope, &dsoSettings->view, spec, this );
@@ -293,14 +305,14 @@ MainWindow::MainWindow( HantekDsoControl *dsoControl, DsoSettings *settings, Exp
     connect( spectrumDock, &SpectrumDock::frequencybaseChanged, dsoWidget,
              [ this ]( double frequencybase ) { dsoWidget->updateFrequencybase( frequencybase ); } );
     connect( dsoControl, &HantekDsoControl::samplerateCalculated, horizontalDock,
-             [ this, horizontalDock, spectrumDock ]( double samplerate, unsigned oversample ) {
-                 // The timebase was set, let's adapt the samplerate accordingly
-                 dsoSettings->scope.horizontal.samplerate = samplerate;
-                 horizontalDock->setSamplerate( samplerate );
-                 spectrumDock->setSamplerate( samplerate ); // mind the Nyquest frequency
-                 dsoWidget->updateSamplerate( samplerate );
-                 dsoWidget->updateOversample( oversample );
-             } );
+             [ this ]( double samplerate, unsigned oversample ) {
+                  // The timebase was set, let's adapt the samplerate accordingly
+                  dsoSettings->scope.horizontal.samplerate = samplerate;
+                  this->horizontalDock->setSamplerate( samplerate );
+                  this->spectrumDock->setSamplerate( samplerate ); // mind the Nyquest frequency
+                  dsoWidget->updateSamplerate( samplerate );
+                  dsoWidget->updateOversample( oversample );
+              } );
     connect( horizontalDock, &HorizontalDock::calfreqChanged, dsoControl,
              [ dsoControl, this ]() { dsoControl->setCalFreq( dsoSettings->scope.horizontal.calfreq ); } );
     connect( horizontalDock, &HorizontalDock::formatChanged, spectrumDock, [ = ]( Dso::GraphFormat format ) {
@@ -408,8 +420,11 @@ MainWindow::MainWindow( HantekDsoControl *dsoControl, DsoSettings *settings, Exp
                                                                QFileDialog::DontUseNativeDialog );
         if ( !configFileName.isEmpty() ) {
             dsoSettings->loadFromFile( configFileName );
-            restoreGeometry( dsoSettings->mainWindowGeometry );
-            restoreState( dsoSettings->mainWindowState );
+            OpenHantek::UiStyle::applyApplicationStyle( *qApp, dsoSettings->view.theme, dsoSettings->view.styleFusion );
+            OpenHantek::UiStyle::polishMainWindow( this, ui->toolBar, ui->actionSampling, ui->actionSaveCapture );
+            if ( !dsoSettings->mainWindowGeometry.isEmpty() )
+                restoreGeometry( dsoSettings->mainWindowGeometry );
+            restoreWindowLayout();
 
             emit settingsLoaded( &dsoSettings->scope, spec );
 
@@ -427,6 +442,8 @@ MainWindow::MainWindow( HantekDsoControl *dsoControl, DsoSettings *settings, Exp
         dsoSettings->mainWindowState = saveState();
         dsoSettings->save();
     } );
+
+    connect( ui->actionSaveCapture, &QAction::triggered, this, [ this ]() { screenShot( SCREENSHOT ); } );
 
     connect( ui->actionSave_as, &QAction::triggered, this, [ this ]() {
         QString configFileName = QFileDialog::getSaveFileName( this, tr( "Save settings" ), "", tr( "Settings (*.conf)" ), nullptr,
@@ -542,6 +559,15 @@ MainWindow::MainWindow( HantekDsoControl *dsoControl, DsoSettings *settings, Exp
         dsoWidget->updateVoltageUsed( channel, dsoSettings->scope.voltage[ channel ].used );
         dsoWidget->updateSpectrumUsed( channel, dsoSettings->scope.spectrum[ channel ].used );
     }
+}
+
+
+bool MainWindow::restoreWindowLayout() {
+    const QList< QDockWidget * > rightDockStack = { voltageDock, horizontalDock, triggerDock, spectrumDock };
+    bool restored = OpenHantek::UiStyle::restoreModernWindowState( this, dsoSettings->mainWindowState, ui->toolBar, rightDockStack );
+    if ( !restored )
+        statusBar()->showMessage( tr( "Using the refreshed default layout because the saved layout could not be restored." ), 5000 );
+    return restored;
 }
 
 

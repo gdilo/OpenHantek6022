@@ -8,6 +8,7 @@
 #include "dsosettings.h"
 #include "dsowidget.h"
 #include "hantekdso/mathmodes.h"
+#include "ui/designtokens.h"
 
 /// \brief Set the number of channels.
 /// \param channels The new channel count, that will be applied to lists.
@@ -15,12 +16,26 @@ DsoSettings::DsoSettings( const ScopeDevice *scopeDevice, int verboseLevel, bool
     : deviceName( scopeDevice->getModel()->name ), deviceID( scopeDevice->getSerialNumber() ),
       deviceFW( scopeDevice->getFwVersion() ), deviceSpecification( scopeDevice->getModel()->spec() ), verboseLevel( verboseLevel ),
       resetSettings( resetSettings ) {
+    const auto &screenTokens = OpenHantek::UiStyle::darkPalette();
+    const auto &printTokens = OpenHantek::UiStyle::printPalette();
+
     scope.verboseLevel = verboseLevel;
     if ( verboseLevel > 1 )
         qDebug() << " DsoSettings::DsoSettings()" << deviceName << deviceID << resetSettings;
     // Add new channels to the list
-    int voltage_hue[] = { 60, 210, 0, 120 };   // yellow, lightblue, red, green
-    int spectrum_hue[] = { 30, 240, 330, 90 }; // orange, blue, purple, green
+    view.screen.axes = screenTokens.scopeAxes;
+    view.screen.background = screenTokens.scopeBackground;
+    view.screen.border = screenTokens.scopeBorder;
+    view.screen.grid = screenTokens.scopeGrid;
+    view.screen.markers = screenTokens.scopeMarkers;
+    view.screen.text = screenTokens.scopeText;
+    view.print.axes = printTokens.scopeAxes;
+    view.print.background = printTokens.scopeBackground;
+    view.print.border = printTokens.scopeBorder;
+    view.print.grid = printTokens.scopeGrid;
+    view.print.markers = printTokens.scopeMarkers;
+    view.print.text = printTokens.scopeText;
+
     unsigned index = 0;
     scope.hasACcoupling = deviceSpecification->hasACcoupling;
     while ( scope.spectrum.size() < deviceSpecification->channels ) {
@@ -33,12 +48,13 @@ DsoSettings::DsoSettings( const ScopeDevice *scopeDevice, int verboseLevel, bool
         DsoSettingsScopeVoltage newVoltage;
         newVoltage.name = tr( "CH%1" ).arg( index + 1 );
         scope.voltage.push_back( newVoltage );
-        view.screen.voltage.push_back( QColor::fromHsv( voltage_hue[ index ], 0xff, 0xff ) );
-        view.screen.spectrum.push_back( QColor::fromHsv( spectrum_hue[ index ], 0xff, 0xff ) );
+        QColor channelColor = index == 0 ? screenTokens.ch1 : index == 1 ? screenTokens.ch2 : QColor::fromHsv( int( index * 75 ) % 360, 0xd0, 0xff );
+        QColor spectrumColor = channelColor.lighter( 110 );
+        view.screen.voltage.push_back( channelColor );
+        view.screen.spectrum.push_back( spectrumColor );
         view.print.voltage.push_back( view.screen.voltage.back().darker() );
         view.print.spectrum.push_back( view.screen.spectrum.back().darker() );
-        if ( ++index >= sizeof voltage_hue )
-            index = 0;
+        ++index;
     }
 
     DsoSettingsScopeSpectrum newSpectrum;
@@ -50,10 +66,10 @@ DsoSettings::DsoSettings( const ScopeDevice *scopeDevice, int verboseLevel, bool
     newVoltage.name = tr( "MATH" );
     scope.voltage.push_back( newVoltage );
 
-    view.screen.voltage.push_back( QColor::fromHsv( 300, 0xff, 0xff ) );  // purple (V=100%)
-    view.screen.spectrum.push_back( QColor::fromHsv( 300, 0xff, 0xc0 ) ); // brightness V=75%
-    view.print.voltage.push_back( QColor::fromHsv( 300, 0xff, 0xc0 ) );   // brightness V=75%
-    view.print.spectrum.push_back( QColor::fromHsv( 300, 0xff, 0x80 ) );  // brightness V=50%
+    view.screen.voltage.push_back( screenTokens.math );
+    view.screen.spectrum.push_back( screenTokens.math.darker( 115 ) );
+    view.print.voltage.push_back( screenTokens.math.darker( 125 ) );
+    view.print.spectrum.push_back( screenTokens.math.darker( 145 ) );
 
     // create an unique storage for this device based on device name and serial number
     // individual device settings location:
@@ -319,6 +335,10 @@ void DsoSettings::load() {
         view.zoomImage = storeSettings->value( "zoomImage" ).toBool();
     if ( storeSettings->contains( "exportScaleValue" ) )
         view.exportScaleValue = storeSettings->value( "exportScaleValue" ).toInt();
+    if ( storeSettings->contains( "styleFusion" ) )
+        view.styleFusion = storeSettings->value( "styleFusion" ).toBool();
+    if ( storeSettings->contains( "theme" ) )
+        view.theme = storeSettings->value( "theme" ).toInt();
     if ( storeSettings->contains( "cursorGridPosition" ) )
         view.cursorGridPosition = Qt::ToolBarArea( storeSettings->value( "cursorGridPosition" ).toUInt() );
     if ( storeSettings->contains( "cursorsVisible" ) )
@@ -486,6 +506,8 @@ void DsoSettings::save() {
     storeSettings->setValue( "zoomHeightIndex", view.zoomHeightIndex );
     storeSettings->setValue( "zoomImage", view.zoomImage );
     storeSettings->setValue( "exportScaleValue", view.exportScaleValue );
+    storeSettings->setValue( "styleFusion", view.styleFusion );
+    storeSettings->setValue( "theme", view.theme );
     storeSettings->setValue( "cursorGridPosition", view.cursorGridPosition );
     storeSettings->setValue( "cursorsVisible", view.cursorsVisible );
     storeSettings->endGroup(); // view

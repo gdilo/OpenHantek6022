@@ -13,6 +13,8 @@
 #include "TriggerDock.h"
 #include "dockwindows.h"
 
+#include "ui/designtokens.h"
+
 #include "dsosettings.h"
 #include "hantekdso/controlspecification.h"
 #include "sispinbox.h"
@@ -58,17 +60,21 @@ TriggerDock::TriggerDock( DsoSettingsScope *scope, const Dso::ControlSpecificati
     smoothComboBox->addItems( smoothStandardStrings );
 
     dockLayout = new QGridLayout();
-    dockLayout->setColumnMinimumWidth( 0, 50 );
-    dockLayout->setColumnStretch( 1, 1 ); // stretch 2nd (middle) column 1x
-    dockLayout->setColumnStretch( 2, 2 ); // stretch 3rd (last) column 2x
-    dockLayout->setSpacing( DOCK_LAYOUT_SPACING );
-    dockLayout->addWidget( modeLabel, 0, 0 );
-    dockLayout->addWidget( modeComboBox, 0, 1, 1, 2 ); // fill 1 row, 2 col
-    dockLayout->addWidget( sourceLabel, 1, 0 );
-    dockLayout->addWidget( sourceComboBox, 1, 1, 1, 2 ); // fill 1 row, 2 col
-    dockLayout->addWidget( slopeLabel, 2, 0 );
-    dockLayout->addWidget( slopeComboBox, 2, 1 );
-    dockLayout->addWidget( smoothComboBox, 2, 2 );
+    dockLayout->setColumnStretch( 0, 1 );
+
+    const auto &tokens = OpenHantek::UiStyle::darkPalette();
+    DockSection triggerModeSection = CreateDockSection( tr( "Trigger Engine" ), 3, QStringLiteral( "TRIG" ), tokens.accent );
+    triggerModeSection.contentLayout->addWidget( modeLabel, 0, 0 );
+    triggerModeSection.contentLayout->addWidget( modeComboBox, 0, 1, 1, 2 );
+    dockLayout->addWidget( triggerModeSection.card, 0, 0 );
+
+    DockSection triggerSourceSection = CreateDockSection( tr( "Source && Conditioning" ), 3, QString(), QColor() );
+    triggerSourceSection.contentLayout->addWidget( sourceLabel, 0, 0 );
+    triggerSourceSection.contentLayout->addWidget( sourceComboBox, 0, 1, 1, 2 );
+    triggerSourceSection.contentLayout->addWidget( slopeLabel, 1, 0 );
+    triggerSourceSection.contentLayout->addWidget( slopeComboBox, 1, 1 );
+    triggerSourceSection.contentLayout->addWidget( smoothComboBox, 1, 2 );
+    dockLayout->addWidget( triggerSourceSection.card, 1, 0 );
 
     dockWidget = new QWidget();
     SetupDockWidget( this, dockWidget, dockLayout );

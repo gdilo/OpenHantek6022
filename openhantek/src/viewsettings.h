@@ -14,6 +14,7 @@
 const QString defaultFont = "Arial";
 const int defaultFontSize = 10;
 const int defaultCondensed = 87; // SemiCondensed = 87%
+const int defaultTheme = Dso::Themes::THEME_DARK;
 
 ////////////////////////////////////////////////////////////////////////////////
 /// \struct DsoSettingsColorValues
@@ -55,7 +56,7 @@ struct DsoSettingsView {
     DsoSettingsColorValues *colors = &screen;
     int fontSize = defaultFontSize;
     bool styleFusion = false;
-    int theme = 0;
+    int theme = defaultTheme;
     unsigned screenHeight = 0;
     unsigned screenWidth = 0;
 

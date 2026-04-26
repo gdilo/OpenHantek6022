@@ -15,11 +15,11 @@
 #include "HorizontalDock.h"
 #include "dockwindows.h"
 
+#include "ui/designtokens.h"
+
 #include "scopesettings.h"
 #include "sispinbox.h"
 #include "utils/printutils.h"
-
-static int row = 0;
 
 template < typename... Args > struct SELECT {
     template < typename C, typename R > static constexpr auto OVERLOAD_OF( R ( C::*pmf )( Args... ) ) -> decltype( pmf ) {
@@ -69,19 +69,26 @@ HorizontalDock::HorizontalDock( DsoSettingsScope *scope, const Dso::ControlSpeci
         calfreqComboBox->addItem( valueToString( calfreqStep, UNIT_HERTZ, calfreqStep < 10e3 ? 2 : 0 ) );
 
     dockLayout = new QGridLayout();
-    dockLayout->setColumnMinimumWidth( 0, 64 );
-    dockLayout->setColumnStretch( 1, 1 );
-    dockLayout->setSpacing( DOCK_LAYOUT_SPACING );
+    dockLayout->setColumnStretch( 0, 1 );
 
-    row = 0; // allows flexible shift up/down
-    dockLayout->addWidget( timebaseLabel, row, 0 );
-    dockLayout->addWidget( timebaseSiSpinBox, row++, 1 );
-    dockLayout->addWidget( samplerateLabel, row, 0 );
-    dockLayout->addWidget( samplerateSiSpinBox, row++, 1 );
-    dockLayout->addWidget( formatLabel, row, 0 );
-    dockLayout->addWidget( formatComboBox, row++, 1 );
-    dockLayout->addWidget( calfreqLabel, row, 0 );
-    dockLayout->addWidget( calfreqComboBox, row++, 1 );
+    const auto &tokens = OpenHantek::UiStyle::darkPalette();
+    DockSection timingSection = CreateDockSection( tr( "Timing" ), 2, QStringLiteral( "TIME" ), tokens.accent );
+    timingSection.contentLayout->setColumnStretch( 0, 0 );
+    timingSection.contentLayout->setColumnStretch( 1, 1 );
+    timingSection.contentLayout->addWidget( timebaseLabel, 0, 0 );
+    timingSection.contentLayout->addWidget( timebaseSiSpinBox, 0, 1 );
+    timingSection.contentLayout->addWidget( samplerateLabel, 1, 0 );
+    timingSection.contentLayout->addWidget( samplerateSiSpinBox, 1, 1 );
+    dockLayout->addWidget( timingSection.card, 0, 0 );
+
+    DockSection displaySection = CreateDockSection( tr( "Display && Reference" ), 2, QString(), QColor() );
+    displaySection.contentLayout->setColumnStretch( 0, 0 );
+    displaySection.contentLayout->setColumnStretch( 1, 1 );
+    displaySection.contentLayout->addWidget( formatLabel, 0, 0 );
+    displaySection.contentLayout->addWidget( formatComboBox, 0, 1 );
+    displaySection.contentLayout->addWidget( calfreqLabel, 1, 0 );
+    displaySection.contentLayout->addWidget( calfreqComboBox, 1, 1 );
+    dockLayout->addWidget( displaySection.card, 1, 0 );
 
     dockWidget = new QWidget();
     SetupDockWidget( this, dockWidget, dockLayout );

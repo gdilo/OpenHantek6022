@@ -20,8 +20,61 @@
 #include "post/graphgenerator.h"
 #include "post/ppresult.h"
 #include "scopesettings.h"
+#include "ui/designtokens.h"
 #include "viewconstants.h"
 #include "viewsettings.h"
+
+
+namespace {
+
+bool pointTraceFallbackRequested() {
+    bool ok = false;
+    const int value = qEnvironmentVariableIntValue( "OPENHANTEK_TRACE_RENDER_POINTS", &ok );
+    return ok && value > 0;
+}
+
+bool usesPrintScopePalette( const DsoSettingsView *view ) { return view && view->colors == &view->print; }
+
+QColor resolveScopeColor( const DsoSettingsView *view, const QColor &configured, const QColor &legacyScreen, const QColor &legacyPrint,
+                          const QColor OpenHantek::UiStyle::PaletteTokens::*tokenMember ) {
+    const bool printPalette = usesPrintScopePalette( view );
+    const OpenHantek::UiStyle::PaletteTokens &tokens =
+        printPalette ? OpenHantek::UiStyle::printPalette() : OpenHantek::UiStyle::darkPalette();
+    const QColor &legacyColor = printPalette ? legacyPrint : legacyScreen;
+    return configured == legacyColor ? tokens.*tokenMember : configured;
+}
+
+QColor scopeBackgroundColor( const DsoSettingsView *view ) {
+    return resolveScopeColor( view, view->colors->background, QColor( 0x00, 0x00, 0x00, 0xff ), QColor( 0xff, 0xff, 0xff, 0xff ),
+                              &OpenHantek::UiStyle::PaletteTokens::scopeBackground );
+}
+
+QColor scopeGridColor( const DsoSettingsView *view ) {
+    return resolveScopeColor( view, view->colors->grid, QColor( 0xc0, 0xc0, 0xc0, 0xff ), QColor( 0x40, 0x40, 0x40, 0xff ),
+                              &OpenHantek::UiStyle::PaletteTokens::scopeGrid );
+}
+
+QColor scopeAxesColor( const DsoSettingsView *view ) {
+    return resolveScopeColor( view, view->colors->axes, QColor( 0x7f, 0x7f, 0x7f, 0xff ), QColor( 0x40, 0x40, 0x40, 0xff ),
+                              &OpenHantek::UiStyle::PaletteTokens::scopeAxes );
+}
+
+QColor scopeBorderColor( const DsoSettingsView *view ) {
+    return resolveScopeColor( view, view->colors->border, QColor( 0xff, 0xff, 0xff, 0xff ), QColor( 0x00, 0x00, 0x00, 0xff ),
+                              &OpenHantek::UiStyle::PaletteTokens::scopeBorder );
+}
+
+QColor scopeMarkersColor( const DsoSettingsView *view ) {
+    return resolveScopeColor( view, view->colors->markers, QColor( 0xc0, 0xc0, 0xc0, 0xff ), QColor( 0x40, 0x40, 0x40, 0xff ),
+                              &OpenHantek::UiStyle::PaletteTokens::scopeMarkers );
+}
+
+QColor scopeTextColor( const DsoSettingsView *view ) {
+    return resolveScopeColor( view, view->colors->text, QColor( 0xff, 0xff, 0xff, 0xff ), QColor( 0x00, 0x00, 0x00, 0xff ),
+                              &OpenHantek::UiStyle::PaletteTokens::scopeText );
+}
+
+} // namespace
 
 
 // static info strings
@@ -327,6 +380,8 @@ void GlScope::paintEvent( QPaintEvent *event ) {
     } else if ( !zoomed ) { // draw error message on normal view if OpenGL failed
         QPainter painter( this );
         painter.setRenderHint( QPainter::Antialiasing, true );
+        painter.fillRect( rect(), scopeBackgroundColor( view ) );
+        painter.setPen( scopeTextColor( view ) );
         QFont font = painter.font();
         font.setPointSize( 18 );
         painter.setFont( font );
@@ -462,7 +517,21 @@ void GlScope::initializeGL() {
     gl->glEnable( GL_CULL_FACE );
     gl->glBlendFunc( GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA );
 
-    QColor bg = view->colors->background;
+#ifdef GL_MULTISAMPLE
+    multisampleActive = view->antialiasing && context()->format().samples() > 0;
+    if ( multisampleActive )
+        gl->glEnable( GL_MULTISAMPLE );
+    else
+        gl->glDisable( GL_MULTISAMPLE );
+#else
+    multisampleActive = false;
+#endif
+    tracePointFallbackEnabled = pointTraceFallbackRequested();
+    const QStringList notes = traceRenderNotes();
+    if ( !notes.isEmpty() )
+        renderInfo += " [" + notes.join( "; " ) + "]";
+
+    QColor bg = scopeBackgroundColor( view );
     gl->glClearColor( GLfloat( bg.redF() ), GLfloat( bg.greenF() ), GLfloat( bg.blueF() ), GLfloat( bg.alphaF() ) );
 
     m_vaoMarker.create();
@@ -481,6 +550,31 @@ void GlScope::initializeGL() {
     generateGrid(); // initialize the grid draw structures
 
     shaderCompileSuccess = true;
+}
+
+
+GLenum GlScope::traceDrawMode() const {
+    if ( tracePointFallbackEnabled || view->interpolation == Dso::INTERPOLATION_OFF )
+        return GL_POINTS;
+    return GL_LINE_STRIP;
+}
+
+
+QStringList GlScope::traceRenderNotes() const {
+    QStringList notes;
+    notes << ( multisampleActive ? tr( "MSAA active" ) : tr( "MSAA unavailable/off" ) );
+
+    // Keep the existing VBO upload and 1px line-strip path because GLSL 1.20 / GLES 1.00
+    // targets do not guarantee wide or smooth line support across drivers.
+    if ( GLSLversion == GLES100 )
+        notes << tr( "GLES path keeps 1px traces for compatibility" );
+    else if ( GLSLversion == GLSL120 )
+        notes << tr( "GLSL 1.20 path avoids wide-line features" );
+
+    if ( tracePointFallbackEnabled )
+        notes << tr( "trace fallback forced to points via OPENHANTEK_TRACE_RENDER_POINTS" );
+
+    return notes;
 }
 
 
@@ -571,7 +665,7 @@ void GlScope::paintGL() {
 
     auto *gl = context()->functions();
 
-    QColor bg = view->colors->background;
+    QColor bg = scopeBackgroundColor( view );
     gl->glClearColor( GLfloat( bg.redF() ), GLfloat( bg.greenF() ), GLfloat( bg.blueF() ), GLfloat( bg.alphaF() ) );
 
     // Clear OpenGL buffer and configure settings
@@ -818,21 +912,21 @@ void GlScope::drawGrid() {
     // Grid
     item = 0;
     m_vaoGrid[ item ].bind();
-    m_program->setUniformValue( colorLocation, view->colors->grid );
+    m_program->setUniformValue( colorLocation, scopeGridColor( view ) );
     gl->glDrawArrays( GL_POINTS, 0, gridDrawCounts[ item ] );
     m_vaoGrid[ item ].release();
 
     // Axes and div crosses
     ++item;
     m_vaoGrid[ item ].bind();
-    m_program->setUniformValue( colorLocation, view->colors->axes );
+    m_program->setUniformValue( colorLocation, scopeAxesColor( view ) );
     gl->glDrawArrays( GL_LINES, 0, gridDrawCounts[ item ] );
     m_vaoGrid[ item ].release();
 
     // Border
     ++item;
     m_vaoGrid[ item ].bind();
-    m_program->setUniformValue( colorLocation, view->colors->border );
+    m_program->setUniformValue( colorLocation, scopeBorderColor( view ) );
     gl->glDrawArrays( GL_LINE_LOOP, 0, gridDrawCounts[ item ] );
     m_vaoGrid[ item ].release();
 }
@@ -855,7 +949,7 @@ void GlScope::drawMarkers() {
     m_vaoMarker.bind();
 
     int marker = 0;
-    drawVertices( gl, marker, view->colors->markers );
+    drawVertices( gl, marker, scopeMarkersColor( view ) );
     ++marker;
 
     if ( view->cursorsVisible ) {
@@ -885,8 +979,7 @@ void GlScope::drawVoltageChannelGraph( ChannelID channel, Graph &graph, int hist
     Graph::VaoCount &v = graph.vaoVoltage[ channel ];
 
     QOpenGLVertexArrayObject::Binder b( v.first );
-    const GLenum dMode = ( view->interpolation == Dso::INTERPOLATION_OFF ) ? GL_POINTS : GL_LINE_STRIP;
-    context()->functions()->glDrawArrays( dMode, 0, v.second );
+    context()->functions()->glDrawArrays( traceDrawMode(), 0, v.second );
 }
 
 
@@ -911,6 +1004,5 @@ void GlScope::drawSpectrumChannelGraph( ChannelID channel, Graph &graph, int his
     Graph::VaoCount &v = graph.vaoSpectrum[ channel ];
 
     QOpenGLVertexArrayObject::Binder b( v.first );
-    const GLenum dMode = ( view->interpolation == Dso::INTERPOLATION_OFF ) ? GL_POINTS : GL_LINE_STRIP;
-    context()->functions()->glDrawArrays( dMode, 0, v.second );
+    context()->functions()->glDrawArrays( traceDrawMode(), 0, v.second );
 }

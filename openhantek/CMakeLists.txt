@@ -1,5 +1,7 @@
 # openhantek/CMakeLists.txt
 
+cmake_minimum_required(VERSION 3.16)
+
 project(OpenHantek CXX)
 
 if(WIN32)
@@ -96,7 +98,7 @@ else()
     target_include_directories(${PROJECT_NAME} PRIVATE ${FFTW_INCLUDE_DIRS})
     target_link_libraries(${PROJECT_NAME} ${FFTW_LIBRARIES})
 
-    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wno-long-long -pedantic)
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wall -Wno-long-long -pedantic -Wno-unknown-pragmas)
     target_compile_options(${PROJECT_NAME} PRIVATE "$<$<CONFIG:DEBUG>:-DDEBUG>")
     target_compile_options(${PROJECT_NAME} PRIVATE "$<$<CONFIG:DEBUG>:-O0>")
     target_compile_options(${PROJECT_NAME} PRIVATE "$<$<CONFIG:RELEASE>:-fno-rtti>")

@@ -14,6 +14,8 @@
 #include "SpectrumDock.h"
 #include "dockwindows.h"
 
+#include "ui/designtokens.h"
+
 #include "dsosettings.h"
 #include "sispinbox.h"
 #include "utils/printutils.h"
@@ -24,6 +26,28 @@ template < typename... Args > struct SELECT {
         return pmf;
     }
 };
+
+namespace {
+
+QColor spectrumBadgeColor( ChannelID channel ) {
+    const auto &tokens = OpenHantek::UiStyle::darkPalette();
+    switch ( channel ) {
+    case 0:
+        return tokens.ch1;
+    case 1:
+        return tokens.ch2;
+    default:
+        return tokens.math;
+    }
+}
+
+QString spectrumBadgeText( ChannelID channel ) {
+    if ( channel < 2 )
+        return QStringLiteral( "SP%1" ).arg( channel + 1 );
+    return QStringLiteral( "SPM" );
+}
+
+} // namespace
 
 
 SpectrumDock::SpectrumDock( DsoSettingsScope *scope, QWidget *parent ) : QDockWidget( tr( "Spectrum" ), parent ), scope( scope ) {
@@ -37,14 +61,14 @@ SpectrumDock::SpectrumDock( DsoSettingsScope *scope, QWidget *parent ) : QDockWi
         magnitudeStrings << valueToString( magnitude, UNIT_DECIBEL, 0 );
 
     dockLayout = new QGridLayout();
-    dockLayout->setColumnMinimumWidth( 0, 64 );
-    dockLayout->setColumnStretch( 1, 1 );
-    dockLayout->setSpacing( DOCK_LAYOUT_SPACING );
+    dockLayout->setColumnStretch( 0, 1 );
 
     // Initialize elements
     unsigned channel;
     for ( channel = 0; channel < scope->voltage.size(); ++channel ) {
         ChannelBlock b;
+        DockSection section = CreateDockSection( scope->spectrum[ channel ].name, 2, spectrumBadgeText( channel ),
+                                                 spectrumBadgeColor( channel ) );
         b.magnitudeComboBox = ( new QComboBox() );
         if ( scope->toolTipVisible )
             b.magnitudeComboBox->setToolTip( tr( "Magnitude per vertical screen division" ) );
@@ -54,8 +78,11 @@ SpectrumDock::SpectrumDock( DsoSettingsScope *scope, QWidget *parent ) : QDockWi
 
         channelBlocks.push_back( b );
 
-        dockLayout->addWidget( b.usedCheckBox, int( channel ), 0 );
-        dockLayout->addWidget( b.magnitudeComboBox, int( channel ), 1 );
+        section.contentLayout->setColumnStretch( 0, 0 );
+        section.contentLayout->setColumnStretch( 1, 1 );
+        section.contentLayout->addWidget( b.usedCheckBox, 0, 0 );
+        section.contentLayout->addWidget( b.magnitudeComboBox, 0, 1 );
+        dockLayout->addWidget( section.card, int( channel ), 0 );
 
         b.magnitudeComboBox->addItems( magnitudeStrings );
 
@@ -79,8 +106,13 @@ SpectrumDock::SpectrumDock( DsoSettingsScope *scope, QWidget *parent ) : QDockWi
         frequencybaseSiSpinBox->setToolTip( tr( "Frequency range per horizontal screen division" ) );
     frequencybaseSiSpinBox->setMinimum( 0.1 );
     frequencybaseSiSpinBox->setMaximum( 100e6 );
-    dockLayout->addWidget( frequencybaseLabel, int( channel ), 0 );
-    dockLayout->addWidget( frequencybaseSiSpinBox, int( channel ), 1 );
+    DockSection frequencySection = CreateDockSection( tr( "Frequency Base" ), 2, QStringLiteral( "FFT" ),
+                                                      OpenHantek::UiStyle::darkPalette().accent );
+    frequencySection.contentLayout->setColumnStretch( 0, 0 );
+    frequencySection.contentLayout->setColumnStretch( 1, 1 );
+    frequencySection.contentLayout->addWidget( frequencybaseLabel, 0, 0 );
+    frequencySection.contentLayout->addWidget( frequencybaseSiSpinBox, 0, 1 );
+    dockLayout->addWidget( frequencySection.card, int( channel ), 0 );
     connect( frequencybaseSiSpinBox, SELECT< double >::OVERLOAD_OF( &QDoubleSpinBox::valueChanged ), this,
              [ this ]() { this->frequencybaseSelected( this->frequencybaseSiSpinBox->value() ); } );
 

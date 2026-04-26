@@ -10,6 +10,7 @@
 #include <QOpenGLShaderProgram>
 #include <QOpenGLVertexArrayObject>
 #include <QOpenGLWidget>
+#include <QStringList>
 #include <QtGlobal>
 
 #include "glscopegraph.h"
@@ -81,6 +82,8 @@ class GlScope : public QOpenGLWidget {
     void drawVoltageChannelGraph( ChannelID channel, Graph &graph, int historyIndex );
     void drawHistogramChannelGraph( ChannelID channel, Graph &graph, int historyIndex );
     void drawSpectrumChannelGraph( ChannelID channel, Graph &graph, int historyIndex );
+    GLenum traceDrawMode() const;
+    QStringList traceRenderNotes() const;
     QPointF posToScopePos( QPointF pos );
     void rightMouseEvent( QMouseEvent *event );
 
@@ -129,6 +132,8 @@ class GlScope : public QOpenGLWidget {
     static QString GLSLversion;
     QString renderInfo;
     bool shaderCompileSuccess = false;
+    bool tracePointFallbackEnabled = false;
+    bool multisampleActive = false;
     QString errorMessage;
     std::unique_ptr< QOpenGLShaderProgram > m_program;
     QMatrix4x4 pmvMatrix; ///< projection, view matrix
